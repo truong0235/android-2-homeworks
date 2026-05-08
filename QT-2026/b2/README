@@ -1,0 +1,28 @@
+Weather Forecast Android App
+
+Stack
+- Java + Android Views
+- OpenWeather API
+- Native osmdroid map with OpenStreetMap tiles
+
+Implemented features
+- Auto current-location weather lookup
+- Current temperature, humidity, wind speed, weather summary
+- Hourly forecast section from free-tier 3-hour forecast blocks
+- Daily forecast section aggregated into 5 days from free-tier forecast data
+- Native live map with current weather location marker
+- Local severe-weather notifications
+- Unit toggle between metric and imperial
+
+API key setup
+1. Add `OPEN_WEATHER_API_KEY=your_key_here` to root `gradle.properties`, or set same environment variable.
+2. Sync project.
+3. Run app.
+
+Package name
+- `com.weather.example`
+
+Important note
+- App uses strict free-tier OpenWeather endpoints: [`/data/2.5/weather`](app/src/main/java/com/weather/example/MainActivity.java:501) and [`/data/2.5/forecast`](app/src/main/java/com/weather/example/MainActivity.java:517).
+- 5-day forecast is aggregated from 3-hour forecast entries.
+- Native map stays free through osmdroid + OpenStreetMap tiles.

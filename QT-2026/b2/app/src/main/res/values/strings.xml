@@ -1,0 +1,52 @@
+<resources>
+    <string name="app_name">Weather Forecast</string>
+    <string name="current_location_label">Current location</string>
+    <string name="loading_weather">Loading weather data…</string>
+    <string name="waiting_for_location">Getting current location…</string>
+    <string name="placeholder_value">--</string>
+    <string name="humidity_label">Humidity</string>
+    <string name="wind_label">Wind speed</string>
+    <string name="refresh_button">Refresh</string>
+    <string name="unit_toggle_label">Switch unit</string>
+    <string name="unit_celsius_label">°C</string>
+    <string name="unit_fahrenheit_label">°F</string>
+    <string name="unit_toggle_metric_button">Unit: °C</string>
+    <string name="unit_toggle_imperial_button">Unit: °F</string>
+    <string name="severe_weather_title">Weather alerts</string>
+    <string name="hourly_forecast_title">Hourly forecast (3h)</string>
+    <string name="daily_forecast_title">5-day forecast</string>
+    <string name="map_title">Live weather map</string>
+    <string name="map_layer_label">Layer</string>
+    <string name="map_zoom_in_button">+</string>
+    <string name="map_zoom_out_button">−</string>
+    <string name="alert_none">No severe weather alert right now.</string>
+    <string name="no_hourly_forecast">Hourly forecast unavailable.</string>
+    <string name="no_daily_forecast">5-day forecast unavailable.</string>
+    <string name="last_updated_value">Updated %1$s</string>
+    <string name="humidity_value">%1$d%%</string>
+    <string name="precipitation_value">Rain %1$d%%</string>
+    <string name="temperature_range_value">%1$s / %2$s\nRain %3$d%%</string>
+    <string name="permission_location_required">Location permission needed for current weather.</string>
+    <string name="permission_notifications_optional">Notification permission skipped. Severe alerts stay inside app.</string>
+    <string name="location_services_disabled">Enable location services to load current weather.</string>
+    <string name="api_key_missing">OpenWeather API key missing.</string>
+    <string name="api_key_missing_detail">Add OPEN_WEATHER_API_KEY to Gradle properties or environment before running app.</string>
+    <string name="api_key_invalid">OpenWeather API key invalid.</string>
+    <string name="unknown_condition">Unknown condition</string>
+    <string name="weather_load_failed">Load failed: %1$s</string>
+    <string name="error_loading_weather">Unable to load weather</string>
+    <string name="error_generic">Unexpected error</string>
+    <string name="alert_hot_temperature">Temperature above safe threshold: %1$s</string>
+    <string name="alert_cold_temperature">Temperature below safe threshold: %1$s</string>
+    <string name="alert_severe_condition">Severe condition detected: %1$s</string>
+    <string name="alert_upcoming_condition">Upcoming weather risk on %1$s: %2$s</string>
+    <string name="severe_weather_notification_title">Severe weather warning</string>
+    <string name="severe_weather_channel_name">Weather alerts</string>
+    <string name="severe_weather_channel_description">Notifies when dangerous weather or temperature thresholds appear.</string>
+
+    <string-array name="weather_map_labels">
+        <item>Clouds</item>
+        <item>Temperature</item>
+        <item>Precipitation</item>
+    </string-array>
+</resources>
