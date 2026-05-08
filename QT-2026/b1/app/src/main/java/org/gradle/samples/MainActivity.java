@@ -1,6 +1,16 @@
 package org.gradle.samples;
 
+import android.annotation.SuppressLint;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,8 +51,18 @@ import java.util.Objects;
 public class MainActivity extends AppCompatActivity {
 
     private static final String API_URL = "https://www.vang.today/api/prices";
+    private static final String PREFS_NAME = "gold_app";
     private static final String HISTORY_KEY = "calc_history";
+    private static final String ALERT_TYPE_KEY = "alert_type";
+    private static final String ALERT_LOWER_KEY = "alert_lower";
+    private static final String ALERT_UPPER_KEY = "alert_upper";
+    private static final String ALERT_LOWER_TRIGGERED_KEY = "alert_lower_triggered";
+    private static final String ALERT_UPPER_TRIGGERED_KEY = "alert_upper_triggered";
     private static final long REFRESH_INTERVAL_MS = 60_000L;
+    private static final String NOTIFICATION_CHANNEL_ID = "gold_price_alerts";
+    private static final int NOTIFICATION_ID_LOWER = 1001;
+    private static final int NOTIFICATION_ID_UPPER = 1002;
+    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1003;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<GoldPrice> currentPrices = new ArrayList<>();
@@ -54,15 +74,25 @@ public class MainActivity extends AppCompatActivity {
     private Spinner spinnerGoldType;
     private Spinner spinnerWeightUnit;
     private Spinner spinnerChartType;
+    private Spinner spinnerAlertType;
     private EditText etWeight;
+    private EditText etLowerThreshold;
+    private EditText etUpperThreshold;
     private TextView tvCalcResult;
     private TextView tvUnitMeasure;
+    private TextView tvAlertSummary;
     private RadioGroup rgPriceMode;
     private LineChartView chartView;
     private CalculationRecord pendingRecord;
     private ArrayAdapter<String> goldTypeAdapter;
     private ArrayAdapter<String> chartTypeAdapter;
+    private ArrayAdapter<String> alertTypeAdapter;
     private ArrayAdapter<String> historyAdapter;
+    private String alertTypeCode;
+    private Double lowerAlertThreshold;
+    private Double upperAlertThreshold;
+    private boolean lowerAlertTriggered;
+    private boolean upperAlertTriggered;
 
     private final Runnable autoRefreshRunnable = new Runnable() {
         @Override
@@ -78,9 +108,13 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         bindViews();
+        createNotificationChannel();
+        requestNotificationPermissionIfNeeded();
         setupSpinners();
         setupHistoryList();
+        setupAlertActions();
         loadHistory();
+        loadAlertSettings();
         setupActions();
         fetchCurrentPrices(true);
         handler.postDelayed(autoRefreshRunnable, REFRESH_INTERVAL_MS);
@@ -98,9 +132,13 @@ public class MainActivity extends AppCompatActivity {
         spinnerGoldType = findViewById(R.id.spinnerGoldType);
         spinnerWeightUnit = findViewById(R.id.spinnerWeightUnit);
         spinnerChartType = findViewById(R.id.spinnerChartType);
+        spinnerAlertType = findViewById(R.id.spinnerAlertType);
         etWeight = findViewById(R.id.etWeight);
+        etLowerThreshold = findViewById(R.id.etLowerThreshold);
+        etUpperThreshold = findViewById(R.id.etUpperThreshold);
         tvCalcResult = findViewById(R.id.tvCalcResult);
         tvUnitMeasure = findViewById(R.id.tvUnitMeasure);
+        tvAlertSummary = findViewById(R.id.tvAlertSummary);
         rgPriceMode = findViewById(R.id.rgPriceMode);
         chartView = findViewById(R.id.chartView);
     }
@@ -113,6 +151,10 @@ public class MainActivity extends AppCompatActivity {
         chartTypeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new ArrayList<String>());
         chartTypeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerChartType.setAdapter(chartTypeAdapter);
+
+        alertTypeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new ArrayList<String>());
+        alertTypeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerAlertType.setAdapter(alertTypeAdapter);
 
         List<String> weightUnits = new ArrayList<>();
         weightUnits.add("Lượng");
@@ -149,6 +191,14 @@ public class MainActivity extends AppCompatActivity {
         historyAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, historyItems);
         ListView listHistory = findViewById(R.id.listHistory);
         listHistory.setAdapter(historyAdapter);
+    }
+
+    private void setupAlertActions() {
+        Button btnSaveAlert = findViewById(R.id.btnSaveAlert);
+        Button btnClearAlert = findViewById(R.id.btnClearAlert);
+
+        btnSaveAlert.setOnClickListener(v -> saveAlertSettingsFromInputs());
+        btnClearAlert.setOnClickListener(v -> clearAlertSettings());
     }
 
     private void setupActions() {
@@ -205,6 +255,7 @@ public class MainActivity extends AppCompatActivity {
         currentPrices.addAll(loadedPrices);
         renderPriceTable();
         syncGoldTypeSpinners();
+        checkThresholdAlerts();
         tvStatus.setText("Cập nhật lúc: " + new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date()));
         if (!currentPrices.isEmpty()) {
             loadChartDataForSelectedType();
@@ -249,6 +300,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void syncGoldTypeSpinners() {
+        String selectedGoldType = spinnerGoldType.getSelectedItem() != null
+                ? spinnerGoldType.getSelectedItem().toString() : null;
+        String selectedChartType = spinnerChartType.getSelectedItem() != null
+                ? spinnerChartType.getSelectedItem().toString() : null;
+        String selectedAlertType = !TextUtils.isEmpty(alertTypeCode)
+                ? alertTypeCode
+                : (spinnerAlertType.getSelectedItem() != null ? spinnerAlertType.getSelectedItem().toString() : null);
+
         List<String> labels = new ArrayList<>();
         for (GoldPrice price : currentPrices) {
             labels.add(price.typeCode);
@@ -256,10 +315,19 @@ public class MainActivity extends AppCompatActivity {
         goldTypeAdapter.clear();
         goldTypeAdapter.addAll(labels);
         goldTypeAdapter.notifyDataSetChanged();
+        restoreSpinnerSelection(spinnerGoldType, labels, selectedGoldType);
 
         chartTypeAdapter.clear();
         chartTypeAdapter.addAll(labels);
         chartTypeAdapter.notifyDataSetChanged();
+        restoreSpinnerSelection(spinnerChartType, labels, selectedChartType);
+
+        alertTypeAdapter.clear();
+        alertTypeAdapter.addAll(labels);
+        alertTypeAdapter.notifyDataSetChanged();
+        restoreSpinnerSelection(spinnerAlertType, labels, selectedAlertType);
+
+        updateAlertSummary();
     }
 
     private void calculateGoldPrice() {
@@ -455,7 +523,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadHistory() {
         calculationHistory.clear();
-        String raw = getSharedPreferences("gold_app", MODE_PRIVATE).getString(HISTORY_KEY, "[]");
+        String raw = getAppPreferences().getString(HISTORY_KEY, "[]");
         try {
             JSONArray array = new JSONArray(raw);
             for (int i = 0; i < array.length(); i++) {
@@ -472,7 +540,7 @@ public class MainActivity extends AppCompatActivity {
         for (CalculationRecord record : calculationHistory) {
             array.put(record.toJson());
         }
-        getSharedPreferences("gold_app", MODE_PRIVATE)
+        getAppPreferences()
                 .edit()
                 .putString(HISTORY_KEY, array.toString())
                 .apply();
@@ -523,5 +591,225 @@ public class MainActivity extends AppCompatActivity {
             return "USD";
         }
         return TextUtils.isEmpty(apiCurrency) ? "VND" : apiCurrency;
+    }
+
+    private void saveAlertSettingsFromInputs() {
+        Object selectedType = spinnerAlertType.getSelectedItem();
+        if (selectedType == null) {
+            Toast.makeText(this, "Chưa có mã vàng để đặt cảnh báo", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Double lowerValue = parseOptionalDouble(etLowerThreshold.getText().toString());
+        Double upperValue = parseOptionalDouble(etUpperThreshold.getText().toString());
+        if (lowerValue == null && upperValue == null) {
+            etLowerThreshold.setError("Nhập ít nhất 1 ngưỡng");
+            return;
+        }
+        if (lowerValue != null && upperValue != null && lowerValue > upperValue) {
+            etLowerThreshold.setError("Ngưỡng thấp phải nhỏ hơn hoặc bằng ngưỡng cao");
+            return;
+        }
+
+        alertTypeCode = selectedType.toString();
+        lowerAlertThreshold = lowerValue;
+        upperAlertThreshold = upperValue;
+        lowerAlertTriggered = false;
+        upperAlertTriggered = false;
+        persistAlertSettings();
+        updateAlertSummary();
+        checkThresholdAlerts();
+        Toast.makeText(this, "Đã lưu cảnh báo giá", Toast.LENGTH_SHORT).show();
+    }
+
+    private void clearAlertSettings() {
+        alertTypeCode = null;
+        lowerAlertThreshold = null;
+        upperAlertThreshold = null;
+        lowerAlertTriggered = false;
+        upperAlertTriggered = false;
+        etLowerThreshold.setText("");
+        etUpperThreshold.setText("");
+        getAppPreferences().edit()
+                .remove(ALERT_TYPE_KEY)
+                .remove(ALERT_LOWER_KEY)
+                .remove(ALERT_UPPER_KEY)
+                .remove(ALERT_LOWER_TRIGGERED_KEY)
+                .remove(ALERT_UPPER_TRIGGERED_KEY)
+                .apply();
+        updateAlertSummary();
+        Toast.makeText(this, "Đã xóa cảnh báo giá", Toast.LENGTH_SHORT).show();
+    }
+
+    private void loadAlertSettings() {
+        SharedPreferences preferences = getAppPreferences();
+        alertTypeCode = preferences.getString(ALERT_TYPE_KEY, null);
+        lowerAlertThreshold = parseOptionalDouble(preferences.getString(ALERT_LOWER_KEY, null));
+        upperAlertThreshold = parseOptionalDouble(preferences.getString(ALERT_UPPER_KEY, null));
+        lowerAlertTriggered = preferences.getBoolean(ALERT_LOWER_TRIGGERED_KEY, false);
+        upperAlertTriggered = preferences.getBoolean(ALERT_UPPER_TRIGGERED_KEY, false);
+
+        etLowerThreshold.setText(lowerAlertThreshold == null ? "" : formatNumber(lowerAlertThreshold));
+        etUpperThreshold.setText(upperAlertThreshold == null ? "" : formatNumber(upperAlertThreshold));
+        updateAlertSummary();
+    }
+
+    private void persistAlertSettings() {
+        getAppPreferences().edit()
+                .putString(ALERT_TYPE_KEY, alertTypeCode)
+                .putString(ALERT_LOWER_KEY, lowerAlertThreshold == null ? null : String.valueOf(lowerAlertThreshold))
+                .putString(ALERT_UPPER_KEY, upperAlertThreshold == null ? null : String.valueOf(upperAlertThreshold))
+                .putBoolean(ALERT_LOWER_TRIGGERED_KEY, lowerAlertTriggered)
+                .putBoolean(ALERT_UPPER_TRIGGERED_KEY, upperAlertTriggered)
+                .apply();
+    }
+
+    private void updateAlertSummary() {
+        if (TextUtils.isEmpty(alertTypeCode) || (lowerAlertThreshold == null && upperAlertThreshold == null)) {
+            tvAlertSummary.setText("Chưa bật cảnh báo giá");
+            return;
+        }
+
+        StringBuilder builder = new StringBuilder();
+        builder.append("Theo dõi ").append(alertTypeCode).append(" | Giá hiện tại: ");
+
+        GoldPrice price = findGoldPrice(alertTypeCode);
+        if (price == null) {
+            builder.append("chưa có dữ liệu");
+        } else {
+            builder.append(formatNumber(resolveDisplaySell(price))).append(" ")
+                    .append(normalizeCurrency(price.typeCode, price.currency));
+        }
+
+        if (lowerAlertThreshold != null) {
+            builder.append("\nChạm đáy khi <= ").append(formatNumber(lowerAlertThreshold));
+        }
+        if (upperAlertThreshold != null) {
+            builder.append("\nChạm đỉnh khi >= ").append(formatNumber(upperAlertThreshold));
+        }
+        tvAlertSummary.setText(builder.toString());
+    }
+
+    private void checkThresholdAlerts() {
+        if (TextUtils.isEmpty(alertTypeCode)) {
+            updateAlertSummary();
+            return;
+        }
+
+        GoldPrice price = findGoldPrice(alertTypeCode);
+        if (price == null) {
+            updateAlertSummary();
+            return;
+        }
+
+        double currentValue = resolveDisplaySell(price);
+        String currency = normalizeCurrency(price.typeCode, price.currency);
+        boolean stateChanged = false;
+
+        if (lowerAlertThreshold != null) {
+            if (currentValue <= lowerAlertThreshold) {
+                if (!lowerAlertTriggered) {
+                    sendPriceNotification(NOTIFICATION_ID_LOWER, price.typeCode,
+                            "Giá vàng chạm ngưỡng thấp",
+                            "Giá hiện tại " + formatNumber(currentValue) + " " + currency
+                                    + " đã <= " + formatNumber(lowerAlertThreshold));
+                    lowerAlertTriggered = true;
+                    stateChanged = true;
+                }
+            } else if (lowerAlertTriggered) {
+                lowerAlertTriggered = false;
+                stateChanged = true;
+            }
+        }
+
+        if (upperAlertThreshold != null) {
+            if (currentValue >= upperAlertThreshold) {
+                if (!upperAlertTriggered) {
+                    sendPriceNotification(NOTIFICATION_ID_UPPER, price.typeCode,
+                            "Giá vàng chạm ngưỡng cao",
+                            "Giá hiện tại " + formatNumber(currentValue) + " " + currency
+                                    + " đã >= " + formatNumber(upperAlertThreshold));
+                    upperAlertTriggered = true;
+                    stateChanged = true;
+                }
+            } else if (upperAlertTriggered) {
+                upperAlertTriggered = false;
+                stateChanged = true;
+            }
+        }
+
+        if (stateChanged) {
+            persistAlertSettings();
+        }
+        updateAlertSummary();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void sendPriceNotification(int notificationId, String typeCode, String title, String content) {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(typeCode + " | " + content)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(typeCode + " | " + content))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true);
+
+        NotificationManagerCompat.from(this).notify(notificationId, builder.build());
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID,
+                    "Gold price alerts",
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription("Thông báo khi giá vàng chạm ngưỡng cài đặt");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{"android.permission.POST_NOTIFICATIONS"},
+                    NOTIFICATION_PERMISSION_REQUEST_CODE);
+        }
+    }
+
+    private SharedPreferences getAppPreferences() {
+        return getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+    }
+
+    private void restoreSpinnerSelection(Spinner spinner, List<String> items, String targetValue) {
+        if (TextUtils.isEmpty(targetValue) || items.isEmpty()) {
+            return;
+        }
+        int index = items.indexOf(targetValue);
+        if (index >= 0) {
+            spinner.setSelection(index);
+        }
+    }
+
+    private Double parseOptionalDouble(String raw) {
+        if (TextUtils.isEmpty(raw)) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(raw.replace(",", ""));
+        } catch (NumberFormatException exception) {
+            return null;
+        }
     }
 }

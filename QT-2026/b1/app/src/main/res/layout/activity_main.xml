@@ -40,7 +40,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Bảng giá thời gian thực"
+            android:text="Bảng giá thời gian thực (theo lượng)"
             android:textColor="#212121"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -136,6 +136,70 @@
             android:text="Kết quả hiển thị ở đây"
             android:textColor="#212121"
             android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Cảnh báo ngưỡng giá"
+            android:textColor="#212121"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spinnerAlertType"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <EditText
+            android:id="@+id/etLowerThreshold"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Ngưỡng thấp (&lt;=)"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/etUpperThreshold"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Ngưỡng cao (&gt;=)"
+            android:inputType="numberDecimal" />
+
+        <TextView
+            android:id="@+id/tvAlertSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#E8F5E9"
+            android:padding="12dp"
+            android:text="Chưa bật cảnh báo giá"
+            android:textColor="#1B5E20"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSaveAlert"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Lưu cảnh báo" />
+
+            <Button
+                android:id="@+id/btnClearAlert"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Xóa cảnh báo" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
