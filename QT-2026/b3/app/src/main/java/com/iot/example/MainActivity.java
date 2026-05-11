@@ -1,7 +1,6 @@
 package com.iot.example;
 
 import android.Manifest;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -11,15 +10,18 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
-import android.net.DhcpInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.OrientationEventListener;
 import android.view.Surface;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -36,42 +38,18 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
-import java.net.InetAddress;
 import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.WebSocket;
-import okhttp3.WebSocketListener;
 
 public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
@@ -85,12 +63,43 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private static final float CAMERA_HAND_PRESENT_WEIGHT_THRESHOLD = 12000f;
     private static final float CAMERA_HAND_CLEAR_WEIGHT_THRESHOLD = 9000f;
     private static final int TV_NETWORK_TIMEOUT_MS = 3000;
-    private static final int LG_DISCOVERY_TIMEOUT_MS = 3500;
-    private static final int LG_WEBSOCKET_PORT = 3000;
-    private static final int WOL_PORT = 9;
-    private static final String LG_DISCOVERY_ST = "urn:lge-com:service:webos-second-screen:1";
-    private static final String PREFS_NAME = "lg_tv_prefs";
-    private static final String PREF_WEBOS_CLIENT_KEY = "webos_client_key";
+    private static final String STATE_FLASHLIGHT_ENABLED = "state_flashlight_enabled";
+    private static final String STATE_TV_POWERED = "state_tv_powered";
+    private static final String STATE_CAMERA_GESTURE_BOUND = "state_camera_gesture_bound";
+    private static final String STATE_CAMERA_PERMISSION_REQUESTED = "state_camera_permission_requested";
+    private static final String STATE_CAMERA_GESTURE_ENABLED = "state_camera_gesture_enabled";
+    private static final String STATE_VOLUME_GESTURE_ENABLED = "state_volume_gesture_enabled";
+    private static final String STATE_MEDIA_GESTURE_ENABLED = "state_media_gesture_enabled";
+    private static final String STATE_HAND_CURRENTLY_PRESENT = "state_hand_currently_present";
+    private static final String STATE_DISCOVERED_LG_TV_NAME = "state_discovered_lg_tv_name";
+    private static final String STATE_DISCOVERED_LG_TV_IP = "state_discovered_lg_tv_ip";
+    private static final String STATE_LAST_SCREEN_ROTATION = "state_last_screen_rotation";
+    private static final String STATE_LAST_ROTATION_TIME = "state_last_rotation_time";
+    private static final String STATE_LAST_VOLUME_STEP_TIME = "state_last_volume_step_time";
+    private static final String STATE_LAST_CAMERA_GESTURE_TIME = "state_last_camera_gesture_time";
+    private static final String STATE_GRAVITY_COMPONENTS = "state_gravity_components";
+    private static final String STATE_LATEST_ACCELEROMETER = "state_latest_accelerometer";
+    private static final String STATE_GESTURE_STATUS_TEXT = "state_gesture_status_text";
+    private static final String STATE_DEVICE_STATUS_TEXT = "state_device_status_text";
+    private static final String STATE_CAMERA_STATUS_TEXT = "state_camera_status_text";
+    private static final String STATE_TV_DISCOVERY_STATUS_TEXT = "state_tv_discovery_status_text";
+    private static final String STATE_LOG_TEXT = "state_log_text";
+    private static final String STATE_INPUT_TV_ENDPOINT = "state_input_tv_endpoint";
+    private static final String STATE_INPUT_TV_MAC = "state_input_tv_mac";
+    private static final String STATE_INPUT_TIMER_SECONDS = "state_input_timer_seconds";
+    private static final String STATE_TIMER_STATUS_TEXT = "state_timer_status_text";
+    private static final String STATE_TIMER_EVENT_INDEX = "state_timer_event_index";
+    private static final String STATE_TIMER_PENDING = "state_timer_pending";
+    private static final String STATE_TIMER_TRIGGER_AT = "state_timer_trigger_at";
+    private static final int TIMER_EVENT_FLASH_TOGGLE = 0;
+    private static final int TIMER_EVENT_VOLUME_UP = 1;
+    private static final int TIMER_EVENT_VOLUME_DOWN = 2;
+    private static final int TIMER_EVENT_MEDIA_NEXT = 3;
+    private static final int TIMER_EVENT_MEDIA_PREVIOUS = 4;
+    private static final int TIMER_EVENT_TV_POWER_ON = 5;
+    private static final int TIMER_EVENT_TV_POWER_OFF = 6;
+    private static final int TIMER_EVENT_TV_VOLUME_UP = 7;
+    private static final int TIMER_EVENT_TV_VOLUME_DOWN = 8;
 
     private SensorManager sensorManager;
     private Sensor accelerometer;
@@ -101,28 +110,43 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private ProcessCameraProvider cameraProvider;
     private ExecutorService cameraExecutor;
     private ExecutorService networkExecutor;
-    private OkHttpClient okHttpClient;
+    private LgTvController lgTvController;
+    private Handler mainHandler;
+    private Runnable timerRunnable;
 
     private TextView textGestureStatus;
     private TextView textDeviceStatus;
     private TextView textCameraFallbackStatus;
     private TextView textTvDiscoveryStatus;
     private TextView textLog;
+    private TextView textAccelerometerLive;
+    private TextView textTimerStatus;
     private PreviewView cameraPreviewView;
-    private EditText inputAccelX;
-    private EditText inputAccelY;
-    private EditText inputAccelZ;
     private EditText inputTvEndpoint;
     private EditText inputTvMac;
+    private EditText inputTimerSeconds;
+    private Spinner spinnerTimerEvent;
     private Button buttonToggleCameraGesture;
     private Button buttonToggleVolumeGesture;
     private Button buttonToggleMediaGesture;
     private Button buttonScanLgTv;
     private Button buttonTv;
+    private Button buttonTvPowerOff;
+    private Button buttonTvVolumeUp;
+    private Button buttonTvVolumeDown;
+    private Button buttonTvNavUp;
+    private Button buttonTvNavDown;
+    private Button buttonTvNavLeft;
+    private Button buttonTvNavRight;
+    private Button buttonTvNavOk;
+    private Button buttonTvHome;
+    private Button buttonTvBack;
 
     private boolean flashlightEnabled;
     private boolean tvPowered;
     private boolean cameraGestureBound;
+    private boolean cameraGestureStartPending;
+    private boolean suppressNextCameraStartLog;
     private boolean cameraPermissionRequested;
     private boolean cameraGestureEnabled;
     private boolean volumeGestureEnabled;
@@ -131,15 +155,16 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private String cameraIdWithFlash;
     private String discoveredLgTvName;
     private String discoveredLgTvIp;
-    private String webOsClientKey;
     private int lastScreenRotation = Surface.ROTATION_0;
+    private int pendingTimerEventIndex;
+    private boolean timerPending;
 
     private long lastRotationTime;
     private long lastVolumeStepTime;
     private long lastCameraGestureTime;
+    private long timerTriggerAtUptime;
 
     private final float[] gravityComponents = new float[3];
-    private final float[] accelerometerBase = new float[3];
     private final float[] latestAccelerometer = new float[3];
 
     @Override
@@ -149,16 +174,46 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         setupViews();
         initializeSystemServices();
         initializeSensors();
-        initializeSensorBaseInputs();
         setupButtonListeners();
         initializeScreenRotationListener();
-        updateGestureToggleButtons();
-        startCameraGestureControlIfPossible();
-        updateTvDiscoveryStatus(getString(R.string.tv_discovery_idle));
-        updateGestureStatus(getString(R.string.gesture_idle));
-        updateDeviceStatus(getString(R.string.device_ready));
-        updateTvButtonLabel();
-        appendLog(getString(R.string.log_app_ready));
+        if (savedInstanceState == null) {
+            initializeDefaultUiState();
+        } else {
+            restoreInstanceState(savedInstanceState);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_FLASHLIGHT_ENABLED, flashlightEnabled);
+        outState.putBoolean(STATE_TV_POWERED, tvPowered);
+        outState.putBoolean(STATE_CAMERA_GESTURE_BOUND, cameraGestureBound);
+        outState.putBoolean(STATE_CAMERA_PERMISSION_REQUESTED, cameraPermissionRequested);
+        outState.putBoolean(STATE_CAMERA_GESTURE_ENABLED, cameraGestureEnabled);
+        outState.putBoolean(STATE_VOLUME_GESTURE_ENABLED, volumeGestureEnabled);
+        outState.putBoolean(STATE_MEDIA_GESTURE_ENABLED, mediaGestureEnabled);
+        outState.putBoolean(STATE_HAND_CURRENTLY_PRESENT, handCurrentlyPresent);
+        outState.putString(STATE_DISCOVERED_LG_TV_NAME, discoveredLgTvName);
+        outState.putString(STATE_DISCOVERED_LG_TV_IP, discoveredLgTvIp);
+        outState.putInt(STATE_LAST_SCREEN_ROTATION, lastScreenRotation);
+        outState.putLong(STATE_LAST_ROTATION_TIME, lastRotationTime);
+        outState.putLong(STATE_LAST_VOLUME_STEP_TIME, lastVolumeStepTime);
+        outState.putLong(STATE_LAST_CAMERA_GESTURE_TIME, lastCameraGestureTime);
+        outState.putFloatArray(STATE_GRAVITY_COMPONENTS, gravityComponents);
+        outState.putFloatArray(STATE_LATEST_ACCELEROMETER, latestAccelerometer);
+        outState.putCharSequence(STATE_GESTURE_STATUS_TEXT, textGestureStatus.getText());
+        outState.putCharSequence(STATE_DEVICE_STATUS_TEXT, textDeviceStatus.getText());
+        outState.putCharSequence(STATE_CAMERA_STATUS_TEXT, textCameraFallbackStatus.getText());
+        outState.putCharSequence(STATE_TV_DISCOVERY_STATUS_TEXT, textTvDiscoveryStatus.getText());
+        outState.putCharSequence(STATE_LOG_TEXT, textLog.getText());
+        outState.putCharSequence(STATE_INPUT_TV_ENDPOINT, inputTvEndpoint.getText());
+        outState.putCharSequence(STATE_INPUT_TV_MAC, inputTvMac.getText());
+        outState.putCharSequence(STATE_INPUT_TIMER_SECONDS, inputTimerSeconds.getText());
+        outState.putCharSequence(STATE_TIMER_STATUS_TEXT, textTimerStatus.getText());
+        outState.putInt(STATE_TIMER_EVENT_INDEX, spinnerTimerEvent.getSelectedItemPosition());
+        outState.putBoolean(STATE_TIMER_PENDING, timerPending);
+        outState.putLong(STATE_TIMER_TRIGGER_AT, timerTriggerAtUptime);
     }
 
     @Override
@@ -174,13 +229,14 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         super.onPause();
         unregisterSensorListeners();
         disableScreenRotationListener();
-        stopCameraGesturePreview(false);
+        stopCameraGesturePreview(isChangingConfigurations());
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         stopCameraGesturePreview(false);
+        cancelTimerRunnable(false);
         if (cameraExecutor != null) {
             cameraExecutor.shutdown();
         }
@@ -195,17 +251,28 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         textCameraFallbackStatus = findViewById(R.id.textCameraFallbackStatus);
         textTvDiscoveryStatus = findViewById(R.id.textTvDiscoveryStatus);
         textLog = findViewById(R.id.textLog);
+        textAccelerometerLive = findViewById(R.id.textAccelerometerLive);
+        textTimerStatus = findViewById(R.id.textTimerStatus);
         cameraPreviewView = findViewById(R.id.cameraPreviewView);
-        inputAccelX = findViewById(R.id.inputAccelX);
-        inputAccelY = findViewById(R.id.inputAccelY);
-        inputAccelZ = findViewById(R.id.inputAccelZ);
         inputTvEndpoint = findViewById(R.id.inputTvEndpoint);
         inputTvMac = findViewById(R.id.inputTvMac);
+        inputTimerSeconds = findViewById(R.id.inputTimerSeconds);
+        spinnerTimerEvent = findViewById(R.id.spinnerTimerEvent);
         buttonToggleCameraGesture = findViewById(R.id.buttonToggleCameraGesture);
         buttonToggleVolumeGesture = findViewById(R.id.buttonToggleVolumeGesture);
         buttonToggleMediaGesture = findViewById(R.id.buttonToggleMediaGesture);
         buttonScanLgTv = findViewById(R.id.buttonScanLgTv);
         buttonTv = findViewById(R.id.buttonTv);
+        buttonTvPowerOff = findViewById(R.id.buttonTvPowerOff);
+        buttonTvVolumeUp = findViewById(R.id.buttonTvVolumeUp);
+        buttonTvVolumeDown = findViewById(R.id.buttonTvVolumeDown);
+        buttonTvNavUp = findViewById(R.id.buttonTvNavUp);
+        buttonTvNavDown = findViewById(R.id.buttonTvNavDown);
+        buttonTvNavLeft = findViewById(R.id.buttonTvNavLeft);
+        buttonTvNavRight = findViewById(R.id.buttonTvNavRight);
+        buttonTvNavOk = findViewById(R.id.buttonTvNavOk);
+        buttonTvHome = findViewById(R.id.buttonTvHome);
+        buttonTvBack = findViewById(R.id.buttonTvBack);
     }
 
     private void initializeSystemServices() {
@@ -213,15 +280,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         audioManager = getSystemService(AudioManager.class);
         cameraManager = getSystemService(CameraManager.class);
         wifiManager = getApplicationContext().getSystemService(WifiManager.class);
+        mainHandler = new Handler(Looper.getMainLooper());
         cameraIdWithFlash = findBackCameraWithFlash();
         cameraExecutor = Executors.newSingleThreadExecutor();
         networkExecutor = Executors.newSingleThreadExecutor();
-        okHttpClient = new OkHttpClient.Builder()
-                .connectTimeout(TV_NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                .readTimeout(TV_NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                .build();
-        SharedPreferences sharedPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        webOsClientKey = sharedPreferences.getString(PREF_WEBOS_CLIENT_KEY, null);
+        lgTvController = new LgTvController(getApplicationContext(), wifiManager, networkExecutor);
     }
 
     private void initializeSensors() {
@@ -236,23 +299,110 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         }
     }
 
-    private void initializeSensorBaseInputs() {
-        populateSensorBaseInputs();
-    }
-
     private void setupButtonListeners() {
-        Button buttonCaptureAccelBase = findViewById(R.id.buttonCaptureAccelBase);
-        Button buttonApplyBases = findViewById(R.id.buttonApplyBases);
+        ArrayAdapter<CharSequence> timerEventAdapter = ArrayAdapter.createFromResource(
+                this,
+                R.array.timer_event_labels,
+                android.R.layout.simple_spinner_item
+        );
+        timerEventAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerTimerEvent.setAdapter(timerEventAdapter);
+
+        Button buttonStartTimerEvent = findViewById(R.id.buttonStartTimerEvent);
+        Button buttonCancelTimerEvent = findViewById(R.id.buttonCancelTimerEvent);
         Button buttonClearLog = findViewById(R.id.buttonClearLog);
 
         buttonToggleCameraGesture.setOnClickListener(view -> toggleCameraGesture());
         buttonToggleVolumeGesture.setOnClickListener(view -> toggleVolumeGesture());
         buttonToggleMediaGesture.setOnClickListener(view -> toggleMediaGesture());
         buttonScanLgTv.setOnClickListener(view -> scanForLgTv());
-        buttonCaptureAccelBase.setOnClickListener(view -> captureAccelerometerBase());
-        buttonApplyBases.setOnClickListener(view -> applySensorBaseInputs());
-        buttonTv.setOnClickListener(view -> toggleTvPowerOverWifi());
+        buttonStartTimerEvent.setOnClickListener(view -> startTimerEvent());
+        buttonCancelTimerEvent.setOnClickListener(view -> cancelTimerEvent());
+        buttonTv.setOnClickListener(view -> powerOnLgTv());
+        buttonTvPowerOff.setOnClickListener(view -> powerOffLgTv());
+        buttonTvVolumeUp.setOnClickListener(view -> sendLgTvVolumeCommand(true));
+        buttonTvVolumeDown.setOnClickListener(view -> sendLgTvVolumeCommand(false));
+        buttonTvNavUp.setOnClickListener(view -> sendLgTvNavigationCommand("UP", R.string.tv_command_nav_up));
+        buttonTvNavDown.setOnClickListener(view -> sendLgTvNavigationCommand("DOWN", R.string.tv_command_nav_down));
+        buttonTvNavLeft.setOnClickListener(view -> sendLgTvNavigationCommand("LEFT", R.string.tv_command_nav_left));
+        buttonTvNavRight.setOnClickListener(view -> sendLgTvNavigationCommand("RIGHT", R.string.tv_command_nav_right));
+        buttonTvNavOk.setOnClickListener(view -> sendLgTvNavigationCommand("ENTER", R.string.tv_command_nav_ok));
+        buttonTvHome.setOnClickListener(view -> sendLgTvNavigationCommand("HOME", R.string.tv_command_home));
+        buttonTvBack.setOnClickListener(view -> sendLgTvNavigationCommand("BACK", R.string.tv_command_back));
         buttonClearLog.setOnClickListener(view -> textLog.setText(""));
+    }
+
+    private void initializeDefaultUiState() {
+        updateGestureToggleButtons();
+        startCameraGestureControlIfPossible();
+        updateTvDiscoveryStatus(getString(R.string.tv_discovery_idle));
+        updateGestureStatus(getString(R.string.gesture_idle));
+        updateDeviceStatus(getString(R.string.device_ready));
+        updateTimerStatus(getString(R.string.timer_status_idle));
+        updateTvButtonLabel();
+        appendLog(getString(R.string.log_app_ready));
+    }
+
+    private void restoreInstanceState(@NonNull Bundle savedInstanceState) {
+        flashlightEnabled = savedInstanceState.getBoolean(STATE_FLASHLIGHT_ENABLED, false);
+        tvPowered = savedInstanceState.getBoolean(STATE_TV_POWERED, false);
+        cameraPermissionRequested = savedInstanceState.getBoolean(STATE_CAMERA_PERMISSION_REQUESTED, false);
+        cameraGestureEnabled = savedInstanceState.getBoolean(STATE_CAMERA_GESTURE_ENABLED, false);
+        volumeGestureEnabled = savedInstanceState.getBoolean(STATE_VOLUME_GESTURE_ENABLED, false);
+        mediaGestureEnabled = savedInstanceState.getBoolean(STATE_MEDIA_GESTURE_ENABLED, false);
+        handCurrentlyPresent = savedInstanceState.getBoolean(STATE_HAND_CURRENTLY_PRESENT, false);
+        discoveredLgTvName = savedInstanceState.getString(STATE_DISCOVERED_LG_TV_NAME);
+        discoveredLgTvIp = savedInstanceState.getString(STATE_DISCOVERED_LG_TV_IP);
+        lastScreenRotation = savedInstanceState.getInt(STATE_LAST_SCREEN_ROTATION, lastScreenRotation);
+        lastRotationTime = savedInstanceState.getLong(STATE_LAST_ROTATION_TIME, 0L);
+        lastVolumeStepTime = savedInstanceState.getLong(STATE_LAST_VOLUME_STEP_TIME, 0L);
+        lastCameraGestureTime = savedInstanceState.getLong(STATE_LAST_CAMERA_GESTURE_TIME, 0L);
+        pendingTimerEventIndex = savedInstanceState.getInt(STATE_TIMER_EVENT_INDEX, TIMER_EVENT_FLASH_TOGGLE);
+        timerPending = savedInstanceState.getBoolean(STATE_TIMER_PENDING, false);
+        timerTriggerAtUptime = savedInstanceState.getLong(STATE_TIMER_TRIGGER_AT, 0L);
+
+        restoreFloatArray(savedInstanceState.getFloatArray(STATE_GRAVITY_COMPONENTS), gravityComponents);
+        restoreFloatArray(savedInstanceState.getFloatArray(STATE_LATEST_ACCELEROMETER), latestAccelerometer);
+        updateAccelerometerLiveText();
+
+        inputTvEndpoint.setText(savedInstanceState.getCharSequence(STATE_INPUT_TV_ENDPOINT, ""));
+        inputTvMac.setText(savedInstanceState.getCharSequence(STATE_INPUT_TV_MAC, ""));
+        inputTimerSeconds.setText(savedInstanceState.getCharSequence(STATE_INPUT_TIMER_SECONDS, ""));
+        spinnerTimerEvent.setSelection(Math.min(pendingTimerEventIndex, spinnerTimerEvent.getCount() - 1));
+        textGestureStatus.setText(savedInstanceState.getCharSequence(
+                STATE_GESTURE_STATUS_TEXT,
+                getString(R.string.gesture_status_format, getString(R.string.gesture_idle))
+        ));
+        textDeviceStatus.setText(savedInstanceState.getCharSequence(
+                STATE_DEVICE_STATUS_TEXT,
+                getString(R.string.device_status_format, getString(R.string.device_ready))
+        ));
+        textCameraFallbackStatus.setText(savedInstanceState.getCharSequence(
+                STATE_CAMERA_STATUS_TEXT,
+                getString(R.string.camera_status_format, getString(R.string.camera_status_disabled))
+        ));
+        textTvDiscoveryStatus.setText(savedInstanceState.getCharSequence(
+                STATE_TV_DISCOVERY_STATUS_TEXT,
+                getString(R.string.tv_discovery_idle)
+        ));
+        textLog.setText(savedInstanceState.getCharSequence(STATE_LOG_TEXT, ""));
+        textTimerStatus.setText(savedInstanceState.getCharSequence(
+                STATE_TIMER_STATUS_TEXT,
+                getString(R.string.timer_status_idle)
+        ));
+
+        updateGestureToggleButtons();
+        updateTvButtonLabel();
+        cameraGestureBound = false;
+        restorePendingTimerIfNeeded();
+        startCameraGestureControlIfPossible(true);
+    }
+
+    private void restoreFloatArray(float[] savedValues, float[] targetValues) {
+        if (savedValues == null) {
+            return;
+        }
+        System.arraycopy(savedValues, 0, targetValues, 0, Math.min(savedValues.length, targetValues.length));
     }
 
     private void initializeScreenRotationListener() {
@@ -311,12 +461,17 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     private void startCameraGestureControlIfPossible() {
+        startCameraGestureControlIfPossible(false);
+    }
+
+    private void startCameraGestureControlIfPossible(boolean suppressLifecycleLog) {
         if (!cameraGestureEnabled) {
             updateCameraGestureStatus(getString(R.string.camera_status_disabled));
             return;
         }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            suppressNextCameraStartLog = suppressNextCameraStartLog || suppressLifecycleLog;
             startCameraGesturePreview();
         } else {
             updateCameraGestureStatus(getString(R.string.camera_status_waiting_permission));
@@ -325,10 +480,11 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     }
 
     private void startCameraGesturePreview() {
-        if (cameraGestureBound) {
+        if (cameraGestureBound || cameraGestureStartPending) {
             return;
         }
 
+        cameraGestureStartPending = true;
         ListenableFuture<ProcessCameraProvider> providerFuture = ProcessCameraProvider.getInstance(this);
         providerFuture.addListener(() -> {
             try {
@@ -341,6 +497,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
                 cameraGestureBound = false;
                 updateCameraGestureStatus(getString(R.string.camera_status_unavailable));
                 appendLog(getString(R.string.log_camera_bind_error, exception.getMessage()));
+                suppressNextCameraStartLog = false;
+            } finally {
+                cameraGestureStartPending = false;
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -372,11 +531,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageAnalysis);
             cameraGestureBound = true;
             updateCameraGestureStatus(getString(R.string.camera_status_active));
-            appendLog(getString(R.string.log_camera_fallback_started));
+            if (!suppressNextCameraStartLog) {
+                appendLog(getString(R.string.log_camera_fallback_started));
+            }
         } catch (Exception exception) {
             cameraGestureBound = false;
             updateCameraGestureStatus(getString(R.string.camera_status_unavailable));
             appendLog(getString(R.string.log_camera_bind_error, exception.getMessage()));
+        } finally {
+            suppressNextCameraStartLog = false;
         }
     }
 
@@ -512,6 +675,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     public void onSensorChanged(SensorEvent event) {
         if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
             System.arraycopy(event.values, 0, latestAccelerometer, 0, latestAccelerometer.length);
+            updateAccelerometerLiveText();
             handleAccelerometerGesture(event.values[0], event.values[1], event.values[2]);
         }
     }
@@ -526,9 +690,9 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             return;
         }
 
-        float adjustedX = applyHighPassFilter(x - accelerometerBase[0], 0);
-        applyHighPassFilter(y - accelerometerBase[1], 1);
-        applyHighPassFilter(z - accelerometerBase[2], 2);
+        float adjustedX = applyHighPassFilter(x, 0);
+        applyHighPassFilter(y, 1);
+        applyHighPassFilter(z, 2);
 
         if (Math.abs(adjustedX) > TILT_THRESHOLD && !isActionOnCooldown(lastVolumeStepTime, VOLUME_REPEAT_INTERVAL_MS)) {
             lastVolumeStepTime = SystemClock.elapsedRealtime();
@@ -547,44 +711,146 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         return SystemClock.elapsedRealtime() - lastActionTimestamp < cooldownMillis;
     }
 
-    private void captureAccelerometerBase() {
-        System.arraycopy(latestAccelerometer, 0, accelerometerBase, 0, accelerometerBase.length);
-        Arrays.fill(gravityComponents, 0f);
-        populateSensorBaseInputs();
-        updateDeviceStatus(getString(R.string.device_sensor_bases_saved));
-        appendLog(getString(R.string.log_accelerometer_base_captured));
+    private void updateAccelerometerLiveText() {
+        textAccelerometerLive.setText(getString(
+                R.string.accelerometer_live_format,
+                latestAccelerometer[0],
+                latestAccelerometer[1],
+                latestAccelerometer[2]
+        ));
     }
 
-    private void populateSensorBaseInputs() {
-        inputAccelX.setText(formatBaseValue(accelerometerBase[0]));
-        inputAccelY.setText(formatBaseValue(accelerometerBase[1]));
-        inputAccelZ.setText(formatBaseValue(accelerometerBase[2]));
-    }
-
-    private void applySensorBaseInputs() {
+    private void startTimerEvent() {
+        float delaySeconds;
         try {
-            accelerometerBase[0] = parseBaseValue(inputAccelX);
-            accelerometerBase[1] = parseBaseValue(inputAccelY);
-            accelerometerBase[2] = parseBaseValue(inputAccelZ);
-            Arrays.fill(gravityComponents, 0f);
-            updateDeviceStatus(getString(R.string.device_sensor_bases_saved));
-            appendLog(getString(R.string.log_sensor_bases_applied));
+            delaySeconds = Float.parseFloat(inputTimerSeconds.getText().toString().trim());
         } catch (NumberFormatException exception) {
-            updateDeviceStatus(getString(R.string.device_invalid_sensor_base));
-            appendLog(getString(R.string.log_invalid_sensor_base));
+            handleInvalidTimerDelay();
+            return;
+        }
+
+        if (delaySeconds <= 0f) {
+            handleInvalidTimerDelay();
+            return;
+        }
+
+        cancelTimerRunnable(false);
+        pendingTimerEventIndex = spinnerTimerEvent.getSelectedItemPosition();
+        timerPending = true;
+        timerTriggerAtUptime = SystemClock.uptimeMillis() + (long) (delaySeconds * 1000L);
+        String eventLabel = getTimerEventLabel(pendingTimerEventIndex);
+        updateTimerStatus(getString(R.string.timer_status_running, eventLabel, delaySeconds));
+        updateDeviceStatus(getString(R.string.device_timer_started, eventLabel));
+        appendLog(getString(R.string.log_timer_started, eventLabel, delaySeconds));
+        schedulePendingTimer();
+    }
+
+    private void handleInvalidTimerDelay() {
+        updateDeviceStatus(getString(R.string.device_timer_invalid_delay));
+        appendLog(getString(R.string.log_timer_invalid_delay));
+    }
+
+    private void restorePendingTimerIfNeeded() {
+        if (!timerPending) {
+            return;
+        }
+
+        long remainingMillis = timerTriggerAtUptime - SystemClock.uptimeMillis();
+        if (remainingMillis <= 0L) {
+            runTimerEvent();
+            return;
+        }
+
+        updateTimerStatus(getString(
+                R.string.timer_status_running,
+                getTimerEventLabel(pendingTimerEventIndex),
+                remainingMillis / 1000f
+        ));
+        schedulePendingTimer();
+    }
+
+    private void schedulePendingTimer() {
+        timerRunnable = this::runTimerEvent;
+        mainHandler.postDelayed(timerRunnable, Math.max(0L, timerTriggerAtUptime - SystemClock.uptimeMillis()));
+    }
+
+    private void runTimerEvent() {
+        if (!timerPending) {
+            return;
+        }
+
+        String eventLabel = getTimerEventLabel(pendingTimerEventIndex);
+        timerPending = false;
+        timerTriggerAtUptime = 0L;
+        updateTimerStatus(getString(R.string.timer_status_done, eventLabel));
+        appendLog(getString(R.string.log_timer_finished, eventLabel));
+        sendTimerEvent(pendingTimerEventIndex);
+    }
+
+    private void cancelTimerEvent() {
+        if (!timerPending) {
+            updateTimerStatus(getString(R.string.timer_status_idle));
+            return;
+        }
+
+        cancelTimerRunnable(true);
+        updateTimerStatus(getString(R.string.timer_status_cancelled));
+        updateDeviceStatus(getString(R.string.device_timer_cancelled));
+        appendLog(getString(R.string.log_timer_cancelled));
+    }
+
+    private void cancelTimerRunnable(boolean clearPendingState) {
+        if (timerRunnable != null && mainHandler != null) {
+            mainHandler.removeCallbacks(timerRunnable);
+        }
+        timerRunnable = null;
+        if (clearPendingState) {
+            timerPending = false;
+            timerTriggerAtUptime = 0L;
         }
     }
 
-    private float parseBaseValue(EditText input) {
-        String value = input.getText().toString().trim();
-        if (value.isEmpty()) {
-            return 0f;
-        }
-        return Float.parseFloat(value);
+    private String getTimerEventLabel(int eventIndex) {
+        Object selectedItem = spinnerTimerEvent.getItemAtPosition(Math.max(0, eventIndex));
+        return selectedItem == null ? "" : selectedItem.toString();
     }
 
-    private String formatBaseValue(float value) {
-        return String.format(Locale.US, "%.2f", value);
+    private void sendTimerEvent(int eventIndex) {
+        switch (eventIndex) {
+            case TIMER_EVENT_FLASH_TOGGLE:
+                toggleFlashlight();
+                break;
+            case TIMER_EVENT_VOLUME_UP:
+                adjustVolume(true);
+                break;
+            case TIMER_EVENT_VOLUME_DOWN:
+                adjustVolume(false);
+                break;
+            case TIMER_EVENT_MEDIA_NEXT:
+                skipMedia(true);
+                break;
+            case TIMER_EVENT_MEDIA_PREVIOUS:
+                skipMedia(false);
+                break;
+            case TIMER_EVENT_TV_POWER_ON:
+                powerOnLgTv();
+                break;
+            case TIMER_EVENT_TV_POWER_OFF:
+                powerOffLgTv();
+                break;
+            case TIMER_EVENT_TV_VOLUME_UP:
+                sendLgTvVolumeCommand(true);
+                break;
+            case TIMER_EVENT_TV_VOLUME_DOWN:
+                sendLgTvVolumeCommand(false);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void updateTimerStatus(String message) {
+        textTimerStatus.setText(message);
     }
 
     private void handleFlashHandPresence() {
@@ -669,7 +935,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         audioManager.dispatchMediaKeyEvent(new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0));
     }
 
-    private void toggleTvPowerOverWifi() {
+    private void powerOnLgTv() {
         String endpoint = resolveTvEndpoint();
         if (endpoint.isEmpty()) {
             updateDeviceStatus(getString(R.string.device_tv_endpoint_missing));
@@ -677,51 +943,128 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
             return;
         }
 
-        if (!tvPowered) {
-            String macAddress = inputTvMac.getText().toString().trim();
-            if (macAddress.isEmpty()) {
-                updateDeviceStatus(getString(R.string.device_tv_mac_missing));
-                appendLog(getString(R.string.device_tv_mac_missing));
-                return;
+        String macAddress = inputTvMac.getText().toString().trim();
+        if (macAddress.isEmpty()) {
+            updateDeviceStatus(getString(R.string.device_tv_mac_missing));
+            appendLog(getString(R.string.device_tv_mac_missing));
+            return;
+        }
+
+        updateDeviceStatus(getString(R.string.device_tv_request, getString(R.string.state_on)));
+        appendLog(getString(R.string.log_lg_wol_request, macAddress, endpoint));
+        lgTvController.powerOn(macAddress, new LgTvController.CommandCallback() {
+            @Override
+            public void onSuccess() {
+                runOnUiThread(() -> {
+                    tvPowered = true;
+                    updateTvButtonLabel();
+                    updateDeviceStatus(getString(R.string.device_tv_wake_sent));
+                    appendLog(getString(R.string.log_lg_wol_success));
+                });
             }
 
-            updateDeviceStatus(getString(R.string.device_tv_request, getString(R.string.state_on)));
-            appendLog(getString(R.string.log_lg_wol_request, macAddress, endpoint));
-            networkExecutor.submit(() -> {
-                try {
-                    sendWakeOnLanPacket(macAddress);
-                    runOnUiThread(() -> {
-                        tvPowered = true;
-                        updateTvButtonLabel();
-                        updateDeviceStatus(getString(R.string.device_tv_wake_sent));
-                        appendLog(getString(R.string.log_lg_wol_success));
-                    });
-                } catch (IOException exception) {
-                    runOnUiThread(() -> {
-                        updateDeviceStatus(getString(R.string.device_tv_error, exception.getMessage()));
-                        appendLog(getString(R.string.log_tv_failure, exception.getMessage()));
-                    });
-                }
-            });
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> {
+                    updateDeviceStatus(getString(R.string.device_tv_error, message));
+                    appendLog(getString(R.string.log_tv_failure, message));
+                });
+            }
+        });
+    }
+
+    private void powerOffLgTv() {
+        String endpoint = resolveTvEndpoint();
+        if (endpoint.isEmpty()) {
+            updateDeviceStatus(getString(R.string.device_tv_endpoint_missing));
+            appendLog(getString(R.string.log_tv_endpoint_missing));
             return;
         }
 
         updateDeviceStatus(getString(R.string.device_tv_request, getString(R.string.state_off)));
         appendLog(getString(R.string.log_lg_power_off_request, endpoint));
         appendLog(getString(R.string.log_lg_pairing_prompt));
-        networkExecutor.submit(() -> {
-            String errorMessage = sendLgPowerOffCommand(endpoint);
-            runOnUiThread(() -> {
-                if (errorMessage == null) {
+        lgTvController.powerOff(endpoint, new LgTvController.CommandCallback() {
+            @Override
+            public void onSuccess() {
+                runOnUiThread(() -> {
                     tvPowered = false;
                     updateTvButtonLabel();
                     updateDeviceStatus(getString(R.string.device_tv_state, getString(R.string.state_off)));
                     appendLog(getString(R.string.log_tv_success, getString(R.string.state_off)));
-                } else {
-                    updateDeviceStatus(getString(R.string.device_tv_error, errorMessage));
-                    appendLog(getString(R.string.log_tv_failure, errorMessage));
-                }
-            });
+                });
+            }
+
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> {
+                    updateDeviceStatus(getString(R.string.device_tv_error, message));
+                    appendLog(getString(R.string.log_tv_failure, message));
+                });
+            }
+        });
+    }
+
+    private void sendLgTvVolumeCommand(boolean increaseVolume) {
+        String endpoint = resolveTvEndpoint();
+        if (endpoint.isEmpty()) {
+            updateDeviceStatus(getString(R.string.device_tv_endpoint_missing));
+            appendLog(getString(R.string.log_tv_endpoint_missing));
+            return;
+        }
+
+        int commandLabelRes = increaseVolume ? R.string.tv_command_volume_up : R.string.tv_command_volume_down;
+        String commandLabel = getString(commandLabelRes);
+        updateDeviceStatus(getString(R.string.device_tv_command_sent, commandLabel));
+        appendLog(getString(R.string.log_lg_command_request, commandLabel, endpoint));
+
+        LgTvController.CommandCallback callback = new LgTvController.CommandCallback() {
+            @Override
+            public void onSuccess() {
+                runOnUiThread(() -> appendLog(getString(R.string.log_lg_command_success, commandLabel)));
+            }
+
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> {
+                    updateDeviceStatus(getString(R.string.device_tv_error, message));
+                    appendLog(getString(R.string.log_tv_failure, message));
+                });
+            }
+        };
+
+        if (increaseVolume) {
+            lgTvController.volumeUp(endpoint, callback);
+        } else {
+            lgTvController.volumeDown(endpoint, callback);
+        }
+    }
+
+    private void sendLgTvNavigationCommand(String buttonName, int commandLabelRes) {
+        String endpoint = resolveTvEndpoint();
+        if (endpoint.isEmpty()) {
+            updateDeviceStatus(getString(R.string.device_tv_endpoint_missing));
+            appendLog(getString(R.string.log_tv_endpoint_missing));
+            return;
+        }
+
+        String commandLabel = getString(commandLabelRes);
+        updateDeviceStatus(getString(R.string.device_tv_command_sent, commandLabel));
+        appendLog(getString(R.string.log_lg_command_request, commandLabel, endpoint));
+        appendLog(getString(R.string.log_lg_pairing_prompt));
+        lgTvController.sendNavigationButton(endpoint, buttonName, new LgTvController.CommandCallback() {
+            @Override
+            public void onSuccess() {
+                runOnUiThread(() -> appendLog(getString(R.string.log_lg_command_success, commandLabel)));
+            }
+
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> {
+                    updateDeviceStatus(getString(R.string.device_tv_error, message));
+                    appendLog(getString(R.string.log_tv_failure, message));
+                });
+            }
         });
     }
 
@@ -737,311 +1080,40 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         updateTvDiscoveryStatus(getString(R.string.tv_discovery_scanning));
         appendLog(getString(R.string.log_lg_scan_started));
 
-        networkExecutor.submit(() -> {
-            WifiManager.MulticastLock multicastLock = null;
-            DatagramSocket socket = null;
-            try {
-                if (wifiManager != null) {
-                    multicastLock = wifiManager.createMulticastLock("lg_webos_discovery");
-                    multicastLock.setReferenceCounted(false);
-                    multicastLock.acquire();
-                }
+        lgTvController.scanForTv(getString(R.string.tv_name_unknown), new LgTvController.DiscoveryCallback() {
+            @Override
+            public void onFound(LgTvController.DiscoveryResult result) {
+                runOnUiThread(() -> {
+                    discoveredLgTvIp = result.getIpAddress();
+                    discoveredLgTvName = result.getName();
+                    inputTvEndpoint.setText(result.getIpAddress());
+                    updateTvDiscoveryStatus(getString(
+                            R.string.tv_discovery_found,
+                            result.getName(),
+                            result.getIpAddress()
+                    ));
+                    appendLog(getString(R.string.log_lg_scan_found, result.getName(), result.getIpAddress()));
+                });
+            }
 
-                socket = new DatagramSocket();
-                socket.setBroadcast(true);
-                socket.setSoTimeout(LG_DISCOVERY_TIMEOUT_MS);
-
-                String requestBody = "M-SEARCH * HTTP/1.1\r\n"
-                        + "HOST: 239.255.255.250:1900\r\n"
-                        + "MAN: \"ssdp:discover\"\r\n"
-                        + "MX: 2\r\n"
-                        + "ST: " + LG_DISCOVERY_ST + "\r\n\r\n";
-
-                byte[] requestBytes = requestBody.getBytes(StandardCharsets.UTF_8);
-                DatagramPacket requestPacket = new DatagramPacket(
-                        requestBytes,
-                        requestBytes.length,
-                        InetAddress.getByName("239.255.255.250"),
-                        1900
-                );
-                socket.send(requestPacket);
-
-                long deadline = SystemClock.elapsedRealtime() + LG_DISCOVERY_TIMEOUT_MS;
-                while (SystemClock.elapsedRealtime() < deadline) {
-                    byte[] responseBytes = new byte[2048];
-                    DatagramPacket responsePacket = new DatagramPacket(responseBytes, responseBytes.length);
-                    try {
-                        socket.receive(responsePacket);
-                    } catch (SocketTimeoutException timeoutException) {
-                        break;
-                    }
-
-                    String responseText = new String(
-                            responsePacket.getData(),
-                            0,
-                            responsePacket.getLength(),
-                            StandardCharsets.UTF_8
-                    );
-                    String serviceType = parseSsdpHeader(responseText, "st");
-                    String location = parseSsdpHeader(responseText, "location");
-                    if (serviceType == null || location == null || !serviceType.toLowerCase(Locale.US).contains("webos")) {
-                        continue;
-                    }
-
-                    String ipAddress = new URL(location).getHost();
-                    String friendlyName = fetchLgFriendlyName(location);
-                    if (friendlyName == null || friendlyName.isEmpty()) {
-                        friendlyName = getString(R.string.tv_name_unknown);
-                    }
-
-                    String finalFriendlyName = friendlyName;
-                    runOnUiThread(() -> {
-                        discoveredLgTvIp = ipAddress;
-                        discoveredLgTvName = finalFriendlyName;
-                        inputTvEndpoint.setText(ipAddress);
-                        updateTvDiscoveryStatus(getString(R.string.tv_discovery_found, finalFriendlyName, ipAddress));
-                        appendLog(getString(R.string.log_lg_scan_found, finalFriendlyName, ipAddress));
-                    });
-                    return;
-                }
-
+            @Override
+            public void onNotFound() {
                 runOnUiThread(() -> {
                     discoveredLgTvIp = null;
                     discoveredLgTvName = null;
                     updateTvDiscoveryStatus(getString(R.string.tv_discovery_not_found));
                     appendLog(getString(R.string.log_lg_scan_not_found));
                 });
-            } catch (Exception exception) {
+            }
+
+            @Override
+            public void onError(String message) {
                 runOnUiThread(() -> {
-                    updateTvDiscoveryStatus(getString(R.string.tv_discovery_error, exception.getMessage()));
-                    appendLog(getString(R.string.log_lg_scan_error, exception.getMessage()));
+                    updateTvDiscoveryStatus(getString(R.string.tv_discovery_error, message));
+                    appendLog(getString(R.string.log_lg_scan_error, message));
                 });
-            } finally {
-                if (socket != null) {
-                    socket.close();
-                }
-                if (multicastLock != null && multicastLock.isHeld()) {
-                    multicastLock.release();
-                }
             }
         });
-    }
-
-    private String parseSsdpHeader(String response, String headerName) {
-        String[] lines = response.split("\\r?\\n");
-        String normalizedHeader = headerName.toLowerCase(Locale.US) + ":";
-        for (String line : lines) {
-            String trimmedLine = line.trim();
-            if (trimmedLine.toLowerCase(Locale.US).startsWith(normalizedHeader)) {
-                return trimmedLine.substring(normalizedHeader.length()).trim();
-            }
-        }
-        return null;
-    }
-
-    private String fetchLgFriendlyName(String locationUrl) throws IOException {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(locationUrl).openConnection();
-            connection.setConnectTimeout(TV_NETWORK_TIMEOUT_MS);
-            connection.setReadTimeout(TV_NETWORK_TIMEOUT_MS);
-            connection.setRequestMethod("GET");
-            connection.connect();
-            try (InputStream inputStream = connection.getInputStream()) {
-                String xml = readStreamToString(inputStream);
-                String friendlyName = extractXmlTag(xml, "friendlyName");
-                if (friendlyName != null && !friendlyName.isEmpty()) {
-                    return friendlyName;
-                }
-                return extractXmlTag(xml, "modelName");
-            }
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
-        }
-    }
-
-    private String readStreamToString(InputStream inputStream) throws IOException {
-        StringBuilder builder = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                builder.append(line);
-            }
-        }
-        return builder.toString();
-    }
-
-    private String extractXmlTag(String xml, String tagName) {
-        Pattern pattern = Pattern.compile("<" + tagName + ">([^<]+)</" + tagName + ">", Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(xml);
-        return matcher.find() ? matcher.group(1).trim() : null;
-    }
-
-    private void sendWakeOnLanPacket(String macAddress) throws IOException {
-        byte[] macBytes = parseMacAddress(macAddress);
-        byte[] magicPacket = new byte[6 + (16 * macBytes.length)];
-        Arrays.fill(magicPacket, 0, 6, (byte) 0xFF);
-        for (int packetIndex = 6; packetIndex < magicPacket.length; packetIndex += macBytes.length) {
-            System.arraycopy(macBytes, 0, magicPacket, packetIndex, macBytes.length);
-        }
-
-        InetAddress broadcastAddress = getBroadcastAddress();
-        DatagramPacket packet = new DatagramPacket(magicPacket, magicPacket.length, broadcastAddress, WOL_PORT);
-        try (DatagramSocket datagramSocket = new DatagramSocket()) {
-            datagramSocket.setBroadcast(true);
-            datagramSocket.send(packet);
-        }
-    }
-
-    private byte[] parseMacAddress(String macAddress) throws IOException {
-        String[] parts = macAddress.replace('-', ':').split(":");
-        if (parts.length != 6) {
-            throw new IOException("Invalid MAC format");
-        }
-
-        byte[] macBytes = new byte[6];
-        for (int index = 0; index < parts.length; index++) {
-            macBytes[index] = (byte) Integer.parseInt(parts[index], 16);
-        }
-        return macBytes;
-    }
-
-    private InetAddress getBroadcastAddress() throws IOException {
-        if (wifiManager == null) {
-            return InetAddress.getByName("255.255.255.255");
-        }
-
-        DhcpInfo dhcpInfo = wifiManager.getDhcpInfo();
-        if (dhcpInfo == null) {
-            return InetAddress.getByName("255.255.255.255");
-        }
-
-        int broadcast = (dhcpInfo.ipAddress & dhcpInfo.netmask) | ~dhcpInfo.netmask;
-        byte[] broadcastBytes = new byte[4];
-        for (int index = 0; index < 4; index++) {
-            broadcastBytes[index] = (byte) ((broadcast >> (index * 8)) & 0xFF);
-        }
-        return InetAddress.getByAddress(broadcastBytes);
-    }
-
-    private String sendLgPowerOffCommand(String ipAddress) {
-        CountDownLatch resultLatch = new CountDownLatch(1);
-        AtomicReference<String> errorMessage = new AtomicReference<>("Timed out");
-        AtomicBoolean powerCommandSent = new AtomicBoolean(false);
-
-        Request request = new Request.Builder()
-                .url("ws://" + ipAddress + ":" + LG_WEBSOCKET_PORT)
-                .build();
-
-        WebSocket webSocket = okHttpClient.newWebSocket(request, new WebSocketListener() {
-            @Override
-            public void onOpen(@NonNull WebSocket webSocket, @NonNull Response response) {
-                webSocket.send(buildWebOsRegisterMessage().toString());
-            }
-
-            @Override
-            public void onMessage(@NonNull WebSocket webSocket, @NonNull String text) {
-                try {
-                    JSONObject responseJson = new JSONObject(text);
-                    String type = responseJson.optString("type");
-                    String id = responseJson.optString("id");
-
-                    if ("registered".equals(type)) {
-                        JSONObject payload = responseJson.optJSONObject("payload");
-                        if (payload != null) {
-                            String clientKey = payload.optString("client-key", null);
-                            if (clientKey != null && !clientKey.isEmpty()) {
-                                webOsClientKey = clientKey;
-                                getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                                        .edit()
-                                        .putString(PREF_WEBOS_CLIENT_KEY, clientKey)
-                                        .apply();
-                            }
-                        }
-
-                        if (powerCommandSent.compareAndSet(false, true)) {
-                            webSocket.send(buildWebOsPowerOffMessage().toString());
-                        }
-                        return;
-                    }
-
-                    if ("response".equals(type) && "power_off".equals(id)) {
-                        errorMessage.set(null);
-                        resultLatch.countDown();
-                        webSocket.close(1000, "done");
-                        return;
-                    }
-
-                    if ("error".equals(type)) {
-                        errorMessage.set(responseJson.optString("error", "LG TV error"));
-                        resultLatch.countDown();
-                        webSocket.close(1000, "error");
-                    }
-                } catch (JSONException exception) {
-                    errorMessage.set(exception.getMessage());
-                    resultLatch.countDown();
-                    webSocket.close(1000, "json_error");
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull WebSocket webSocket, @NonNull Throwable throwable, Response response) {
-                errorMessage.set(throwable.getMessage());
-                resultLatch.countDown();
-            }
-        });
-
-        try {
-            if (!resultLatch.await(TV_NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                webSocket.cancel();
-            }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            errorMessage.set(exception.getMessage());
-        }
-
-        return errorMessage.get();
-    }
-
-    private JSONObject buildWebOsRegisterMessage() {
-        try {
-            JSONObject payload = new JSONObject();
-            payload.put("pairingType", "PROMPT");
-            if (webOsClientKey != null && !webOsClientKey.isEmpty()) {
-                payload.put("client-key", webOsClientKey);
-            }
-
-            JSONObject manifest = new JSONObject();
-            manifest.put("manifestVersion", 1);
-            manifest.put("appVersion", "1.0");
-            manifest.put("permissions", new JSONArray()
-                    .put("CONTROL_POWER")
-                    .put("READ_CURRENT_CHANNEL")
-                    .put("READ_POWER_STATE"));
-            payload.put("manifest", manifest);
-
-            JSONObject message = new JSONObject();
-            message.put("id", "register_0");
-            message.put("type", "register");
-            message.put("payload", payload);
-            return message;
-        } catch (JSONException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
-
-    private JSONObject buildWebOsPowerOffMessage() {
-        try {
-            JSONObject message = new JSONObject();
-            message.put("id", "power_off");
-            message.put("type", "request");
-            message.put("uri", "ssap://system/turnOff");
-            return message;
-        } catch (JSONException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 
     private void updateGestureStatus(String message) {

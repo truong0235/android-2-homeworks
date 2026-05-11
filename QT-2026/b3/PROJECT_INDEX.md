@@ -22,6 +22,8 @@ Update these sections every time:
 - 2026-05-09: Added per-gesture toggle buttons for flash, volume, and media controls. All gesture features now start disabled by default.
 - 2026-05-09: Increased gesture-based volume step size so each tilt event applies two volume adjustments.
 - 2026-05-09: Added LG webOS LAN discovery by SSDP, friendly-name fetch, manual MAC Wake-on-LAN power on, and webOS WebSocket power off flow.
+- 2026-05-09: Refactored LG TV networking/discovery into dedicated helper class to reduce `MainActivity` size and improve maintainability.
+- 2026-05-09: Added more LG TV remote features: explicit power off, TV volume up/down, and navigation buttons (up/down/left/right/OK/home/back).
 
 ## File summary
 
@@ -37,10 +39,11 @@ Update these sections every time:
 | `app/build.gradle.kts` | Android app module config: namespace, SDK levels, CameraX/UI/OkHttp dependencies, build types. |
 | `app/proguard-rules.pro` | App-module ProGuard/R8 rules. |
 | `app/src/main/AndroidManifest.xml` | Declares camera/network/Wi‑Fi multicast permissions, optional accelerometer/camera/flash features, app entry activity. |
-| `app/src/main/java/com/iot/example/MainActivity.java` | Main Android activity. Handles gesture feature toggles, camera hand-presence flashlight control, accelerometer left/right volume control with larger step size and cooldown, screen-rotation media control, accelerometer calibration, LG TV SSDP discovery, manual MAC Wake-on-LAN power on, LG webOS power off, logs. |
+| `app/src/main/java/com/iot/example/LgTvController.java` | Helper for LG TV discovery and control. Handles SSDP scan, device-description parsing, Wake-on-LAN, webOS pairing key persistence, WebSocket power-off/volume requests, and pointer-button navigation commands. |
+| `app/src/main/java/com/iot/example/MainActivity.java` | Main Android activity. Handles UI, gesture feature toggles, camera hand-presence flashlight control, accelerometer left/right volume control with larger step size and cooldown, screen-rotation media control, accelerometer calibration, delegates LG TV discovery/control, and wires LG TV remote buttons/logs. |
 | `app/src/main/res/drawable/ic_launcher_background.xml` | Launcher icon background vector asset. |
 | `app/src/main/res/drawable-v24/ic_launcher_foreground.xml` | Adaptive launcher icon foreground vector asset. |
-| `app/src/main/res/layout/activity_main.xml` | Main dashboard layout for gesture/device/camera status, per-gesture toggle buttons, accelerometer calibration, camera preview, LG TV scan status, endpoint/MAC inputs, manual TV control, logs. |
+| `app/src/main/res/layout/activity_main.xml` | Main dashboard layout for gesture/device/camera status, per-gesture toggle buttons, accelerometer calibration, camera preview, LG TV scan status, endpoint/MAC inputs, LG TV power/volume/navigation controls, logs. |
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Adaptive launcher icon config. |
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` | Round adaptive launcher icon config. |
 | `app/src/main/res/mipmap-hdpi/ic_launcher.png` | HDPI launcher icon bitmap. |
@@ -54,7 +57,7 @@ Update these sections every time:
 | `app/src/main/res/mipmap-xxxhdpi/ic_launcher.png` | XXXHDPI launcher icon bitmap. |
 | `app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png` | XXXHDPI round launcher icon bitmap. |
 | `app/src/main/res/values/colors.xml` | App theme color resources. |
-| `app/src/main/res/values/strings.xml` | UI text for per-gesture toggles, camera hand-presence flash control, accelerometer calibration, LG TV discovery/control, status labels, logs. |
+| `app/src/main/res/values/strings.xml` | UI text for per-gesture toggles, camera hand-presence flash control, accelerometer calibration, LG TV discovery/control/remote buttons, status labels, logs. |
 | `app/src/main/res/values/styles.xml` | App theme/style definitions. |
 | `app/src/androidTest/java/com/iot/example/ExampleInstrumentedTest.java` | Instrumented test that validates installed package context. |
 | `app/src/test/java/com/iot/example/ExampleUnitTest.java` | Local unit test sample. |
@@ -81,22 +84,12 @@ Update these sections every time:
 | `initializeSystemServices()` | Gets `SensorManager`, `AudioManager`, `CameraManager`, flash camera ID, and background executors. |
 | `initializeSensors()` | Loads accelerometer hardware and logs missing sensor state. |
 | `initializeSensorBaseInputs()` | Seeds editable accelerometer base-coordinate fields. |
-| `setupButtonListeners()` | Wires gesture toggles, accelerometer calibration, LG TV scan/power, and clear-log buttons to actions. |
+| `setupButtonListeners()` | Wires gesture toggles, accelerometer calibration, LG TV scan/remote buttons, and clear-log buttons to actions. |
 | `toggleCameraGesture()` | Enables or disables camera-based flash gesture and updates camera state/logs. |
 | `toggleVolumeGesture()` | Enables or disables accelerometer-based volume gesture and logs state change. |
 | `toggleMediaGesture()` | Enables or disables screen-rotation media gesture and logs state change. |
 | `updateGestureToggleButtons()` | Refreshes gesture toggle button labels from current enabled/disabled state. |
-| `scanForLgTv()` | Sends SSDP M-SEARCH on LAN, discovers LG webOS TV IP/name, and fills endpoint field. |
-| `parseSsdpHeader(String response, String headerName)` | Extracts one SSDP header value from discovery response text. |
-| `fetchLgFriendlyName(String locationUrl)` | Downloads LG device-description XML and extracts friendly name/model. |
-| `readStreamToString(InputStream inputStream)` | Reads network response stream into string for XML parsing. |
-| `extractXmlTag(String xml, String tagName)` | Pulls one XML tag value from device-description text. |
-| `sendWakeOnLanPacket(String macAddress)` | Builds and sends Wake-on-LAN magic packet to broadcast address. |
-| `parseMacAddress(String macAddress)` | Parses manual MAC string into raw bytes for WOL packet. |
-| `getBroadcastAddress()` | Computes LAN broadcast address from current Wi‑Fi DHCP info. |
-| `sendLgPowerOffCommand(String ipAddress)` | Opens LG webOS WebSocket session, registers/pairs, and sends power-off request. |
-| `buildWebOsRegisterMessage()` | Builds LG webOS registration payload with reusable client key and permissions. |
-| `buildWebOsPowerOffMessage()` | Builds LG webOS `ssap://system/turnOff` request payload. |
+| `scanForLgTv()` | Requests LG TV discovery through helper class, then updates UI fields and logs from callback results. |
 | `initializeScreenRotationListener()` | Creates orientation listener used for screen-based media next/previous control. |
 | `onOrientationChanged(int orientation)` | Anonymous callback inside orientation listener. Detects display rotation change. |
 | `enableScreenRotationListener()` | Enables orientation listener when activity active. |
@@ -129,7 +122,10 @@ Update these sections every time:
 | `adjustVolume(boolean increaseVolume)` | Raises or lowers media volume by two steps per tilt event and logs result. |
 | `skipMedia(boolean goNext)` | Sends media next/previous command, updates UI, logs action. |
 | `dispatchMediaKey(int keyCode)` | Dispatches media key down/up pair through `AudioManager`. |
-| `toggleTvPowerOverWifi()` | Uses manual MAC Wake-on-LAN for LG TV power on and webOS WebSocket request for power off. |
+| `powerOnLgTv()` | Uses manual MAC Wake-on-LAN to power on LG TV. |
+| `powerOffLgTv()` | Uses webOS WebSocket request to power off LG TV. |
+| `sendLgTvVolumeCommand(boolean increaseVolume)` | Sends LG TV volume-up or volume-down command through helper class. |
+| `sendLgTvNavigationCommand(String buttonName, int commandLabelRes)` | Sends LG TV navigation/home/back/OK button command through helper class. |
 | `resolveTvEndpoint()` | Chooses manual or discovered LG TV IP/host for control operations. |
 | `updateGestureStatus(String message)` | Updates latest recognized gesture text in UI. |
 | `updateDeviceStatus(String message)` | Updates latest device action text in UI. |
@@ -138,6 +134,31 @@ Update these sections every time:
 | `updateTvButtonLabel()` | Switches TV button label between turn-on and turn-off actions. |
 | `appendLog(String message)` | Appends timestamped message into on-screen log. |
 | `onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults)` | Handles camera permission result and starts camera gesture preview when grant succeeds. |
+
+### `app/src/main/java/com/iot/example/LgTvController.java`
+
+| Function | Purpose |
+| --- | --- |
+| `LgTvController(Context appContext, WifiManager wifiManager, ExecutorService networkExecutor)` | Initializes LG TV helper with app context, Wi‑Fi manager, executor, HTTP/WebSocket client, and persisted webOS client key. |
+| `scanForTv(String fallbackName, DiscoveryCallback callback)` | Sends SSDP discovery on LAN and returns first LG webOS TV name/IP through callback. |
+| `powerOn(String macAddress, CommandCallback callback)` | Sends Wake-on-LAN magic packet to LG TV MAC through background executor. |
+| `powerOff(String ipAddress, CommandCallback callback)` | Sends LG webOS WebSocket power-off request through background executor. |
+| `volumeUp(String ipAddress, CommandCallback callback)` | Sends LG webOS volume-up request through background executor. |
+| `volumeDown(String ipAddress, CommandCallback callback)` | Sends LG webOS volume-down request through background executor. |
+| `sendNavigationButton(String ipAddress, String buttonName, CommandCallback callback)` | Requests LG pointer-input socket then sends remote navigation button command. |
+| `parseSsdpHeader(String response, String headerName)` | Extracts one SSDP header value from discovery response text. |
+| `fetchFriendlyName(String locationUrl)` | Downloads LG device-description XML and extracts friendly name/model. |
+| `readStreamToString(InputStream inputStream)` | Reads network response stream into string for XML parsing. |
+| `extractXmlTag(String xml, String tagName)` | Pulls one XML tag value from device-description text. |
+| `sendWakeOnLanPacket(String macAddress)` | Builds and sends Wake-on-LAN magic packet to broadcast address. |
+| `parseMacAddress(String macAddress)` | Parses manual MAC string into raw bytes for WOL packet. |
+| `getBroadcastAddress()` | Computes LAN broadcast address from current Wi‑Fi DHCP info. |
+| `requestPointerSocket(String ipAddress)` | Requests LG pointer-input socket path for navigation controls. |
+| `sendPointerButton(String pointerSocketPath, String buttonName)` | Opens LG pointer-input socket and sends one remote button command. |
+| `sendWebOsCommand(String ipAddress, String requestId, String uri, JSONObject requestPayload)` | Sends generic LG webOS request without payload callback. |
+| `sendWebOsCommand(String ipAddress, String requestId, String uri, JSONObject requestPayload, WebOsPayloadCallback payloadCallback)` | Sends generic LG webOS request with optional payload handling and reusable pairing flow. |
+| `buildRegisterMessage()` | Builds LG webOS registration payload with reusable client key and permissions. |
+| `buildRequestMessage(String requestId, String uri, JSONObject requestPayload)` | Builds generic LG webOS request payload. |
 
 ### `app/src/androidTest/java/com/iot/example/ExampleInstrumentedTest.java`
 

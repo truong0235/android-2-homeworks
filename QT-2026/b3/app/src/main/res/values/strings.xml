@@ -1,9 +1,13 @@
 <resources>
     <string name="app_name">Smart Gesture IoT Controller</string>
     <string name="dashboard_title">Điều Khiển Thiết Bị Thông Minh bằng Cử Chỉ</string>
-    <string name="dashboard_subtitle">Đưa tay trước camera để bật hoặc tắt đèn flash. Nghiêng máy sang trái hoặc phải để giảm hoặc tăng âm lượng với cooldown khoảng 1.5 giây. Xoay màn hình ngang để chuyển media. LG TV có thể được quét IP/tên trên LAN, dùng MAC nhập tay để Wake-on-LAN bật TV, và dùng webOS để tắt TV. Tất cả gesture đều tắt mặc định.</string>
-    <string name="sensor_calibration_title">Hiệu chỉnh accelerometer</string>
-    <string name="sensor_calibration_subtitle">Nhập thủ công hoặc lấy giá trị hiện tại làm mốc cơ sở cho accelerometer.</string>
+    <string name="dashboard_subtitle">Đưa tay trước camera để bật hoặc tắt đèn flash. Nghiêng máy sang trái hoặc phải để giảm hoặc tăng âm lượng với cooldown khoảng 1.5 giây. Xoay màn hình ngang để chuyển media. LG TV có thể được quét IP/tên trên LAN, dùng MAC nhập tay để Wake-on-LAN bật TV, và dùng webOS cho tắt TV, tăng giảm âm lượng, cùng điều hướng. Tất cả gesture đều tắt mặc định.</string>
+    <string name="sensor_menu_title">Cảm biến</string>
+    <string name="sensor_menu_subtitle">Giá trị accelerometer được cập nhật trực tiếp khi cảm biến thay đổi.</string>
+    <string name="timer_menu_title">Hẹn giờ gửi sự kiện</string>
+    <string name="timer_menu_subtitle">Chọn sự kiện, nhập số giây chờ, rồi bắt đầu hẹn giờ.</string>
+    <string name="tv_remote_menu_title">Remote LG TV</string>
+    <string name="tv_remote_menu_subtitle">Quét TV, nhập endpoint/MAC và gửi lệnh điều khiển LG TV trong menu riêng này.</string>
     <string name="camera_gesture_title">Camera nhận diện bàn tay cho đèn flash</string>
     <string name="gesture_controls_title">Bật / tắt từng gesture</string>
     <string name="manual_controls">Điều khiển thủ công</string>
@@ -16,13 +20,21 @@
     <string name="button_scan_lg_tv">Quét LG TV trên LAN</string>
     <string name="button_tv">Bật LG TV</string>
     <string name="button_tv_off">Tắt LG TV</string>
+    <string name="button_tv_power_off">Tắt LG TV ngay</string>
+    <string name="button_tv_volume_up">TV Vol +</string>
+    <string name="button_tv_volume_down">TV Vol -</string>
+    <string name="button_tv_nav_up">TV Up</string>
+    <string name="button_tv_nav_down">TV Down</string>
+    <string name="button_tv_nav_left">TV Left</string>
+    <string name="button_tv_nav_right">TV Right</string>
+    <string name="button_tv_nav_ok">TV OK</string>
+    <string name="button_tv_home">TV Home</string>
+    <string name="button_tv_back">TV Back</string>
     <string name="button_clear_log">Xóa log</string>
-    <string name="button_capture_accel_base">Lấy mốc accelerometer hiện tại</string>
-    <string name="button_apply_bases">Áp dụng mốc accelerometer</string>
+    <string name="button_start_timer_event">Bắt đầu hẹn giờ</string>
+    <string name="button_cancel_timer_event">Hủy hẹn giờ</string>
     <string name="log_title">Nhật ký cảm biến và lệnh</string>
-    <string name="hint_accel_x">Accel X</string>
-    <string name="hint_accel_y">Accel Y</string>
-    <string name="hint_accel_z">Accel Z</string>
+    <string name="hint_timer_seconds">Thời gian chờ, giây</string>
     <string name="hint_tv_endpoint">LG TV IP hoặc host, ví dụ: 192.168.1.50</string>
     <string name="hint_tv_mac">LG TV MAC cho Wake-on-LAN, ví dụ: AA:BB:CC:DD:EE:FF</string>
 
@@ -49,11 +61,13 @@
     <string name="device_tv_request">Đang gửi lệnh TV %1$s</string>
     <string name="device_tv_state">TV %1$s</string>
     <string name="device_tv_wake_sent">Đã gửi gói Wake-on-LAN tới LG TV</string>
+    <string name="device_tv_command_sent">Đã gửi lệnh LG TV: %1$s</string>
     <string name="device_tv_endpoint_missing">Thiếu TV endpoint trong mạng nội bộ</string>
     <string name="device_tv_mac_missing">Thiếu MAC của LG TV để gửi Wake-on-LAN</string>
     <string name="device_tv_error">Không gửi được lệnh TV: %1$s</string>
-    <string name="device_sensor_bases_saved">Đã lưu mốc accelerometer</string>
-    <string name="device_invalid_sensor_base">Giá trị mốc accelerometer không hợp lệ</string>
+    <string name="device_timer_started">Đã bắt đầu hẹn giờ: %1$s</string>
+    <string name="device_timer_cancelled">Đã hủy hẹn giờ</string>
+    <string name="device_timer_invalid_delay">Thời gian hẹn giờ không hợp lệ</string>
     <string name="camera_status_waiting_permission">Chờ quyền camera</string>
     <string name="camera_status_active">Camera đang phân tích bàn tay trước ống kính cho đèn flash</string>
     <string name="camera_status_disabled">Flash gesture đang tắt</string>
@@ -65,12 +79,38 @@
     <string name="tv_discovery_not_found">Không tìm thấy LG TV trên LAN</string>
     <string name="tv_discovery_error">Quét LG TV thất bại: %1$s</string>
     <string name="tv_name_unknown">LG TV</string>
+    <string name="tv_command_volume_up">tăng âm lượng TV</string>
+    <string name="tv_command_volume_down">giảm âm lượng TV</string>
+    <string name="tv_command_nav_up">điều hướng lên</string>
+    <string name="tv_command_nav_down">điều hướng xuống</string>
+    <string name="tv_command_nav_left">điều hướng trái</string>
+    <string name="tv_command_nav_right">điều hướng phải</string>
+    <string name="tv_command_nav_ok">xác nhận</string>
+    <string name="tv_command_home">về home</string>
+    <string name="tv_command_back">quay lại</string>
     <string name="state_on">BẬT</string>
     <string name="state_off">TẮT</string>
     <string name="volume_up">tăng</string>
     <string name="volume_down">giảm</string>
     <string name="media_next">next</string>
     <string name="media_previous">previous</string>
+    <string name="accelerometer_live_format">Accelerometer live: X=%1$.2f, Y=%2$.2f, Z=%3$.2f</string>
+    <string name="accelerometer_live_waiting">Accelerometer live: đang chờ dữ liệu cảm biến...</string>
+    <string name="timer_status_idle">Timer: chưa có hẹn giờ</string>
+    <string name="timer_status_running">Timer: sẽ gửi “%1$s” sau %2$.1f giây</string>
+    <string name="timer_status_done">Timer: đã gửi “%1$s”</string>
+    <string name="timer_status_cancelled">Timer: đã hủy</string>
+    <string-array name="timer_event_labels">
+        <item>Bật/tắt flash</item>
+        <item>Tăng âm lượng</item>
+        <item>Giảm âm lượng</item>
+        <item>Media next</item>
+        <item>Media previous</item>
+        <item>Bật LG TV</item>
+        <item>Tắt LG TV</item>
+        <item>TV Vol +</item>
+        <item>TV Vol -</item>
+    </string-array>
 
     <string name="gesture_status_format">Gesture: %1$s</string>
     <string name="device_status_format">Device: %1$s</string>
@@ -99,6 +139,8 @@
     <string name="log_lg_wol_success">Đã gửi Wake-on-LAN thành công.</string>
     <string name="log_lg_power_off_request">Đang gửi lệnh tắt webOS tới %1$s.</string>
     <string name="log_lg_pairing_prompt">Nếu TV chưa ghép nối, hãy chấp nhận yêu cầu điều khiển trên màn hình LG TV.</string>
+    <string name="log_lg_command_request">Đang gửi lệnh LG TV %1$s tới %2$s.</string>
+    <string name="log_lg_command_success">Lệnh LG TV thành công: %1$s.</string>
     <string name="log_flash_unavailable">Thiết bị không có đèn flash hoặc camera phù hợp.</string>
     <string name="log_flash_toggle">Đèn flash chuyển sang %1$s.</string>
     <string name="log_flash_error">Lỗi đèn flash: %1$s</string>
@@ -106,9 +148,10 @@
     <string name="log_orientation_listener_unavailable">Thiết bị không hỗ trợ theo dõi xoay màn hình.</string>
     <string name="log_volume_action">Điều chỉnh âm lượng: %1$s.</string>
     <string name="log_media_action">Điều khiển media: %1$s.</string>
-    <string name="log_sensor_bases_applied">Đã áp dụng mốc accelerometer mới.</string>
-    <string name="log_accelerometer_base_captured">Đã lấy mốc accelerometer từ giá trị cảm biến hiện tại.</string>
-    <string name="log_invalid_sensor_base">Giá trị mốc accelerometer không hợp lệ. Kiểm tra lại số nhập.</string>
+    <string name="log_timer_started">Hẹn giờ “%1$s” trong %2$.1f giây.</string>
+    <string name="log_timer_cancelled">Đã hủy hẹn giờ.</string>
+    <string name="log_timer_finished">Hẹn giờ hoàn tất, gửi sự kiện “%1$s”.</string>
+    <string name="log_timer_invalid_delay">Thời gian hẹn giờ không hợp lệ.</string>
     <string name="log_tv_endpoint_missing">Thiếu TV endpoint nên không gửi được lệnh.</string>
     <string name="log_tv_request">Đang gửi TV power %1$s tới %2$s.</string>
     <string name="log_tv_success">TV power %1$s thành công.</string>

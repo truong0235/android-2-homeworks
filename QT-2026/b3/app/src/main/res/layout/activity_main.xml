@@ -88,7 +88,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="@string/sensor_calibration_title"
+            android:text="@string/sensor_menu_title"
             android:textColor="@android:color/black"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -97,58 +97,70 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/sensor_calibration_subtitle"
+            android:text="@string/sensor_menu_subtitle"
             android:textSize="14sp" />
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/textAccelerometerLive"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:orientation="horizontal">
+            android:background="#E0F7FA"
+            android:padding="12dp"
+            android:text="@string/accelerometer_live_waiting" />
 
-            <EditText
-                android:id="@+id/inputAccelX"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ems="6"
-                android:hint="@string/hint_accel_x"
-                android:inputType="numberSigned|numberDecimal" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/timer_menu_title"
+            android:textColor="@android:color/black"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/inputAccelY"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ems="6"
-                android:hint="@string/hint_accel_y"
-                android:inputType="numberSigned|numberDecimal" />
-
-            <EditText
-                android:id="@+id/inputAccelZ"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ems="6"
-                android:hint="@string/hint_accel_z"
-                android:inputType="numberSigned|numberDecimal" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/buttonCaptureAccelBase"
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/button_capture_accel_base" />
+            android:text="@string/timer_menu_subtitle"
+            android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/buttonApplyBases"
+        <Spinner
+            android:id="@+id/spinnerTimerEvent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" />
+
+        <EditText
+            android:id="@+id/inputTimerSeconds"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/button_apply_bases" />
+            android:hint="@string/hint_timer_seconds"
+            android:inputType="numberDecimal" />
+
+        <Button
+            android:id="@+id/buttonStartTimerEvent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_start_timer_event" />
+
+        <Button
+            android:id="@+id/buttonCancelTimerEvent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_cancel_timer_event" />
+
+        <TextView
+            android:id="@+id/textTimerStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FCE4EC"
+            android:padding="12dp"
+            android:text="@string/timer_status_idle" />
 
         <TextView
             android:layout_width="match_parent"
@@ -170,10 +182,17 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="@string/manual_controls"
+            android:text="@string/tv_remote_menu_title"
             android:textColor="@android:color/black"
             android:textSize="18sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/tv_remote_menu_subtitle"
+            android:textSize="14sp" />
 
         <Button
             android:id="@+id/buttonScanLgTv"
@@ -213,6 +232,102 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:text="@string/button_tv" />
+
+        <Button
+            android:id="@+id/buttonTvPowerOff"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_tv_power_off" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonTvVolumeDown"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/button_tv_volume_down" />
+
+            <Button
+                android:id="@+id/buttonTvVolumeUp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/button_tv_volume_up" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/buttonTvNavUp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/button_tv_nav_up" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonTvNavLeft"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/button_tv_nav_left" />
+
+            <Button
+                android:id="@+id/buttonTvNavOk"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/button_tv_nav_ok" />
+
+            <Button
+                android:id="@+id/buttonTvNavRight"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/button_tv_nav_right" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/buttonTvHome"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/button_tv_home" />
+
+            <Button
+                android:id="@+id/buttonTvNavDown"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/button_tv_nav_down" />
+
+            <Button
+                android:id="@+id/buttonTvBack"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/button_tv_back" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/buttonClearLog"
