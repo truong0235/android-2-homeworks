@@ -24,6 +24,7 @@ Update these sections every time:
 - 2026-05-09: Added LG webOS LAN discovery by SSDP, friendly-name fetch, manual MAC Wake-on-LAN power on, and webOS WebSocket power off flow.
 - 2026-05-09: Refactored LG TV networking/discovery into dedicated helper class to reduce `MainActivity` size and improve maintainability.
 - 2026-05-09: Added more LG TV remote features: explicit power off, TV volume up/down, and navigation buttons (up/down/left/right/OK/home/back).
+- 2026-05-15: Enabled app cleartext traffic in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml) so local LG TV HTTP and `ws://` webOS connections are permitted by Android network policy.
 
 ## File summary
 
@@ -38,7 +39,7 @@ Update these sections every time:
 | `settings.gradle.kts` | Declares root project name and included modules. |
 | `app/build.gradle.kts` | Android app module config: namespace, SDK levels, CameraX/UI/OkHttp dependencies, build types. |
 | `app/proguard-rules.pro` | App-module ProGuard/R8 rules. |
-| `app/src/main/AndroidManifest.xml` | Declares camera/network/Wi‑Fi multicast permissions, optional accelerometer/camera/flash features, app entry activity. |
+| `app/src/main/AndroidManifest.xml` | Declares camera/network/Wi‑Fi multicast permissions, enables cleartext LAN traffic for LG TV control, optional accelerometer/camera/flash features, app entry activity. |
 | `app/src/main/java/com/iot/example/LgTvController.java` | Helper for LG TV discovery and control. Handles SSDP scan, device-description parsing, Wake-on-LAN, webOS pairing key persistence, WebSocket power-off/volume requests, and pointer-button navigation commands. |
 | `app/src/main/java/com/iot/example/MainActivity.java` | Main Android activity. Handles UI, gesture feature toggles, camera hand-presence flashlight control, accelerometer left/right volume control with larger step size and cooldown, screen-rotation media control, accelerometer calibration, delegates LG TV discovery/control, and wires LG TV remote buttons/logs. |
 | `app/src/main/res/drawable/ic_launcher_background.xml` | Launcher icon background vector asset. |
